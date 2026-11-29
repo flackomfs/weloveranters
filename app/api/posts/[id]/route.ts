@@ -293,7 +293,7 @@ export async function DELETE(request: Request, { params }: RouteContext) {
     if (!postShard) return NextResponse.json({ error: 'Post not found.' }, { status: 404 });
     const post = await postShard.client.execute({ sql: 'SELECT id, user_id FROM posts WHERE id = ?', args: [id] });
     if (!post.rows[0]) return NextResponse.json({ error: 'Post not found.' }, { status: 404 });
-    if (!isAdminUid(user.uid) && String(post.rows[0].user_id) !== user.uid) {
+    if (!isAdminUid(user.uid, user.clerkUserId) && String(post.rows[0].user_id) !== user.uid) {
       return NextResponse.json({ error: 'You can only delete your own posts.' }, { status: 403 });
     }
 

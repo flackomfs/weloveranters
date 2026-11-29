@@ -45,7 +45,7 @@ NEXT_PUBLIC_APP_URL=https://your-domain.vercel.app
 
 Notes:
 - Get `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` from the Clerk Dashboard. Enable Google and email/password sign-in methods in Clerk.
-- `ADMIN_UIDS` is a comma- or whitespace-separated list of user IDs allowed to manage admin features. For existing accounts linked by verified email, the existing database ID is retained; new accounts use their Clerk user ID. Keep this server-only.
+- `ADMIN_UIDS` is a comma- or whitespace-separated list of app user IDs or Clerk user IDs allowed to manage admin features. Keep this server-only.
 - `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` connect the app to its single Turso database. Configure them as server-side Cloudflare Worker variables/secrets; never commit real tokens.
 - This version uses DB1 only. Accounts previously assigned to DB2 or DB3 and their data will not be available until they are migrated into DB1; do not delete those databases before migration if they contain user data.
 - `WEB_PUSH_VAPID_PUBLIC_KEY` and `WEB_PUSH_VAPID_PRIVATE_KEY` enable browser push notifications. Generate them once with `npx web-push generate-vapid-keys`, keep the private key server-only, and set both in Vercel. `WEB_PUSH_SUBJECT` is the site's HTTPS URL or a contact `mailto:` address.

@@ -10,7 +10,7 @@ export async function PUT(request: Request) {
     await initTursoSchema();
     const admin = await getAuthenticatedUser();
     if (!admin) return NextResponse.json({ error: 'Sign in as an admin to edit profile counts.' }, { status: 401 });
-    if (!isAdminUid(admin.uid)) return NextResponse.json({ error: 'Admin access required.' }, { status: 403 });
+    if (!isAdminUid(admin.uid, admin.clerkUserId)) return NextResponse.json({ error: 'Admin access required.' }, { status: 403 });
 
     const body = await request.json();
     const targetId = typeof body.targetId === 'string' ? body.targetId : '';

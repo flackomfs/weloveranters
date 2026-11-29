@@ -66,6 +66,7 @@ export async function GET(request: Request) {
         )
         SELECT e.postId AS id, e.entryId, e.content, e.contentWarning, e.createdAt, e.authorId AS userId,
           p.likes, p.updated_at AS updatedAt, u.display_name AS authorName, u.username AS authorUsername,
+          u.clerk_user_id AS authorClerkUserId,
           u.is_bot AS isBot, u.private_profile AS authorPrivate,
           u.avatar_url AS avatarUrl, vr.requested_badge AS verificationBadge,
           e.reposterId AS repostedById,
@@ -164,7 +165,7 @@ export async function GET(request: Request) {
       for (const row of saved.rows) bookmarks.set(String(row.postId), String(row.collectionId));
     }
 
-    const posts = pageRows.map((row) => ({
+    const posts = pageRows.map(({ authorClerkUserId: _authorClerkUserId, ...row }) => ({
       ...row,
       avatarUrl: String(row.avatarUrl || '').startsWith('data:image/')
         ? `/api/profile/photo?uid=${encodeURIComponent(String(row.userId))}`
@@ -178,10 +179,10 @@ export async function GET(request: Request) {
       bookmarkCollectionId: bookmarks.get(String(row.id)) || null,
       isPinned: Number(row.isPinned) > 0,
       isBot: Number(row.isBot) > 0,
-      verificationBadge: isAdminUid(String(row.userId))
+      verificationBadge: isAdminUid(String(row.userId), String(row.authorClerkUserId || ''))
         ? 'moderator'
         : row.verificationBadge === 'man' || row.verificationBadge === 'woman' ? row.verificationBadge : null,
-      canDelete: Boolean(viewerId && (isAdminUid(viewerId) || String(row.userId) === viewerId)),
+      canDelete: Boolean(viewer && (isAdminUid(viewer.uid, viewer.clerkUserId) || String(row.userId) === viewer.uid)),
       canBookmark: Boolean(viewerId),
       canPin: Boolean(viewerId && String(row.userId) === viewerId),
       canEdit: Boolean(viewerId && String(row.userId) === viewerId && Date.now() - Date.parse(String(row.createdAt)) < 15 * 60 * 1000),

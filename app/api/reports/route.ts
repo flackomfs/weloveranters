@@ -9,7 +9,7 @@ export async function GET(request: Request) {
   try {
     await initTursoSchema();
     const user = await getAuthenticatedUser();
-    if (!user || !isAdminUid(user.uid)) return NextResponse.json({ error: 'Admin access required.' }, { status: user ? 403 : 401 });
+    if (!user || !isAdminUid(user.uid, user.clerkUserId)) return NextResponse.json({ error: 'Admin access required.' }, { status: user ? 403 : 401 });
     const shards = getConfiguredTursoShards();
     const results = await Promise.all(shards.map((shard) => shard.client.execute({
       sql: `SELECT r.id, r.post_id AS postId, r.reporter_id AS reporterId, r.reason, r.details,
@@ -104,7 +104,7 @@ export async function PUT(request: Request) {
   try {
     await initTursoSchema();
     const user = await getAuthenticatedUser();
-    if (!user || !isAdminUid(user.uid)) return NextResponse.json({ error: 'Admin access required.' }, { status: user ? 403 : 401 });
+    if (!user || !isAdminUid(user.uid, user.clerkUserId)) return NextResponse.json({ error: 'Admin access required.' }, { status: user ? 403 : 401 });
     const body = await request.json();
     const id = typeof body?.id === 'string' ? body.id : '';
     const status = body?.status;

@@ -28,6 +28,7 @@ function parseSocialLinks(value: unknown): SocialLinks {
 function profileFromRow(row: Record<string, unknown>) {
   return {
     id: String(row.id),
+    clerkUserId: String(row.clerk_user_id || ''),
     name: String(row.display_name || 'New user'),
     username: String(row.username || ''),
     avatarUrl: String(row.avatar_url || ''),
@@ -41,8 +42,13 @@ function profileFromRow(row: Record<string, unknown>) {
   };
 }
 
-async function addFollowState(profile: ReturnType<typeof profileFromRow>, viewerId: string | null) {
-  if (!tursoClient) return profile;
+async function addFollowState(
+  profile: ReturnType<typeof profileFromRow>,
+  viewerId: string | null,
+  viewerClerkUserId = ''
+) {
+  const { clerkUserId, ...publicProfile } = profile;
+  if (!tursoClient) return publicProfile;
 
   const shards = getConfiguredTursoShards();
   const ownerShard = await findUserShard(profile.id);
@@ -85,7 +91,7 @@ async function addFollowState(profile: ReturnType<typeof profileFromRow>, viewer
       })
       : Promise.resolve(null)
   ]);
-  const isAdmin = isAdminUid(profile.id);
+  const isAdmin = isAdminUid(profile.id, clerkUserId);
   const requestedBadge = verification.rows[0]?.requested_badge;
   const viewerFollows = Boolean(isFollowing?.rows[0]);
   const canViewProfile = !profile.isPrivate || profile.id === viewerId || viewerFollows;
@@ -95,7 +101,7 @@ async function addFollowState(profile: ReturnType<typeof profileFromRow>, viewer
   }), { followers: 0, following: 0 });
 
   const enrichedProfile = {
-    ...profile,
+    ...publicProfile,
     followers: profile.followersOverride ?? counts.followers,
     following: profile.followingOverride ?? counts.following,
     isFollowing: viewerFollows,
@@ -104,7 +110,7 @@ async function addFollowState(profile: ReturnType<typeof profileFromRow>, viewer
     canViewProfile,
     viewerBlocked: Boolean(viewerBlock?.rows[0]),
     blockedViewer: Boolean(profileBlock?.rows[0]),
-    canManageStats: Boolean(viewerId && isAdminUid(viewerId)),
+    canManageStats: Boolean(viewerId && isAdminUid(viewerId, viewerClerkUserId)),
     verificationBadge: isAdmin ? 'moderator' : requestedBadge === 'man' || requestedBadge === 'woman' ? requestedBadge : null
   };
 
@@ -174,7 +180,7 @@ async function ensureProfile(client: Client, uid: string, email?: string, displa
   }
 
   const profile = await client.execute({
-    sql: `SELECT id, display_name, username, avatar_url, banner_url, bio, social_links, created_at,
+    sql: `SELECT id, clerk_user_id, display_name, username, avatar_url, banner_url, bio, social_links, created_at,
       followers_override, following_override, private_profile
       FROM users WHERE id = ?`,
     args: [uid]
@@ -248,7 +254,7 @@ export async function GET(request: Request) {
     if (username) {
       const shards = getConfiguredTursoShards();
       const result = await Promise.all(shards.map((shard) => shard.client.execute({
-        sql: `SELECT id, display_name, username, avatar_url, banner_url, bio, social_links, created_at,
+        sql: `SELECT id, clerk_user_id, display_name, username, avatar_url, banner_url, bio, social_links, created_at,
             followers_override, following_override, private_profile
           FROM users WHERE lower(username) = ?`,
         args: [username.toLowerCase()]
@@ -257,7 +263,9 @@ export async function GET(request: Request) {
       if (!profileRow) return NextResponse.json({ error: 'Profile not found.' }, { status: 404 });
 
       const viewer = await getAuthenticatedUser();
-      return NextResponse.json({ profile: await addFollowState(profileFromRow(profileRow), viewer?.uid || null) });
+      return NextResponse.json({
+        profile: await addFollowState(profileFromRow(profileRow), viewer?.uid || null, viewer?.clerkUserId)
+      });
     }
 
     const user = await getAuthenticatedUser();
@@ -265,7 +273,9 @@ export async function GET(request: Request) {
 
     const client = getAppUserClient(user);
     const profile = await ensureProfile(client, user.uid, user.email, user.name, user.picture);
-    return NextResponse.json({ profile: profile ? await addFollowState(profile, user.uid) : null });
+    return NextResponse.json({
+      profile: profile ? await addFollowState(profile, user.uid, user.clerkUserId) : null
+    });
   } catch (error) {
     console.error('Unable to load profile:', error instanceof Error ? error.message : 'Unknown error');
     return NextResponse.json(
@@ -297,12 +307,14 @@ export async function PATCH(request: Request) {
       args: [body.isPrivate ? 1 : 0, user.uid]
     });
     const result = await client.execute({
-      sql: `SELECT id, display_name, username, avatar_url, banner_url, bio, social_links, created_at,
+      sql: `SELECT id, clerk_user_id, display_name, username, avatar_url, banner_url, bio, social_links, created_at,
           followers_override, following_override, private_profile
         FROM users WHERE id = ?`,
       args: [user.uid]
     });
-    return NextResponse.json({ profile: await addFollowState(profileFromRow(result.rows[0]), user.uid) });
+    return NextResponse.json({
+      profile: await addFollowState(profileFromRow(result.rows[0]), user.uid, user.clerkUserId)
+    });
   } catch (error) {
     console.error('Unable to update profile privacy:', error instanceof Error ? error.message : 'Unknown error');
     return NextResponse.json({ error: 'Unable to update profile privacy.' }, { status: 500 });
@@ -372,13 +384,15 @@ export async function PUT(request: Request) {
     });
 
     const result = await client.execute({
-      sql: `SELECT id, display_name, username, avatar_url, banner_url, bio, social_links, created_at,
+      sql: `SELECT id, clerk_user_id, display_name, username, avatar_url, banner_url, bio, social_links, created_at,
           followers_override, following_override, private_profile
         FROM users WHERE id = ?`,
       args: [user.uid]
     });
 
-    return NextResponse.json({ profile: await addFollowState(profileFromRow(result.rows[0]), user.uid) });
+    return NextResponse.json({
+      profile: await addFollowState(profileFromRow(result.rows[0]), user.uid, user.clerkUserId)
+    });
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
 

@@ -22,7 +22,7 @@ export async function GET(request: Request) {
           FROM user_verification_requests WHERE user_id = ?`,
         args: [user.uid]
       }),
-      isAdminUid(user.uid)
+      isAdminUid(user.uid, user.clerkUserId)
         ? Promise.all(shards.map((shard) => shard.client.execute({
             sql: `SELECT r.user_id AS userId, r.requested_badge AS requestedBadge,
                 r.created_at AS createdAt, u.display_name AS name, u.username
@@ -33,7 +33,7 @@ export async function GET(request: Request) {
             args: []
           }))).then((results) => ({ rows: results.flatMap((result) => result.rows) }))
         : Promise.resolve(null),
-      isAdminUid(user.uid)
+      isAdminUid(user.uid, user.clerkUserId)
         ? Promise.all(shards.map((shard) => shard.client.execute({
             sql: `SELECT r.user_id AS userId, r.requested_badge AS requestedBadge,
                 r.created_at AS createdAt, u.display_name AS name, u.username
@@ -48,7 +48,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json({
       request: requestResult.rows[0] || null,
-      isAdmin: isAdminUid(user.uid),
+      isAdmin: isAdminUid(user.uid, user.clerkUserId),
       pendingRequests: pendingResult?.rows || [],
       approvedRequests: approvedResult?.rows || []
     }, { headers: { 'Cache-Control': 'no-store' } });
@@ -112,7 +112,7 @@ export async function PUT(request: Request) {
     await initTursoSchema();
     const user = await getAuthenticatedUser();
     if (!user) return NextResponse.json({ error: 'Admin access required.' }, { status: 401 });
-    if (!isAdminUid(user.uid)) return NextResponse.json({ error: 'Admin access required.' }, { status: 403 });
+    if (!isAdminUid(user.uid, user.clerkUserId)) return NextResponse.json({ error: 'Admin access required.' }, { status: 403 });
 
     const body = await request.json();
     const userId = typeof body?.userId === 'string' ? body.userId : '';
