@@ -101,7 +101,7 @@ export async function GET(request: Request) {
           ) THEN 0 ELSE 1 END,
           CASE WHEN ? = 'popular' THEN p.likes END DESC, e.createdAt DESC
         LIMIT 100`,
-      args: [viewerId, username, username, username, username, sort]
+      args: [viewerId, username, username, username, username, username, sort]
     })));
 
     const feedRows = feedResults.flatMap((result) => result.rows);
