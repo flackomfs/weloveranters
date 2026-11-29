@@ -1,7 +1,6 @@
 import { auth, currentUser } from '@clerk/nextjs/server';
 import {
   getConfiguredTursoShards,
-  getShardForNewAccount,
   initTursoSchema,
   getTursoClient,
   type TursoShardId,
@@ -84,11 +83,7 @@ export async function getAuthenticatedUser(): Promise<AppUser | null> {
   }
 
   if (!accountId || !shardId) {
-    if (shards.length === 1 && !process.env.TURSO_DATABASE_MAX_BYTES) {
-      shardId = 1;
-    } else {
-      shardId = (await getShardForNewAccount()).id;
-    }
+    shardId = 1;
     accountId = clerkUserId;
   }
 

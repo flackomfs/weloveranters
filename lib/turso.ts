@@ -10,7 +10,6 @@ export type TursoShard = {
 
 const databaseUrl = process.env.TURSO_DATABASE_URL;
 const authToken = process.env.TURSO_AUTH_TOKEN;
-const maxBytes = process.env.TURSO_DATABASE_MAX_BYTES;
 
 const tursoClient = databaseUrl && authToken
   ? createClient({ url: databaseUrl, authToken })
@@ -113,40 +112,6 @@ export async function updateAccountShardIdentity(userId: string, username: strin
     ]
   });
   if (!result.rowsAffected) throw new Error('Unable to update the account directory.');
-}
-
-export async function getShardForNewAccount(): Promise<TursoShard> {
-  const shards = getConfiguredTursoShards();
-  if (!shards.length) throw new Error('Turso storage is unavailable.');
-
-  for (const shard of shards) {
-    if (!maxBytes) {
-      return shard;
-    }
-
-    const maxBytesLimit = Number(maxBytes);
-    if (!Number.isSafeInteger(maxBytesLimit) || maxBytesLimit <= 0) {
-      throw new Error('Set TURSO_DATABASE_MAX_BYTES to a positive byte limit.');
-    }
-
-    const [pageCountResult, pageSizeResult] = await Promise.all([
-      shard.client.execute('PRAGMA page_count'),
-      shard.client.execute('PRAGMA page_size')
-    ]);
-    const pageCount = Number(pageCountResult.rows[0]?.page_count);
-    const pageSize = Number(pageSizeResult.rows[0]?.page_size);
-    if (!Number.isSafeInteger(pageCount) || pageCount < 0 || !Number.isSafeInteger(pageSize) || pageSize <= 0) {
-      throw new Error(`Unable to measure Turso database ${shard.id} usage.`);
-    }
-
-    const usedBytes = pageCount * pageSize;
-    if (!Number.isSafeInteger(usedBytes)) {
-      throw new Error(`Turso database ${shard.id} usage is outside the supported measurement range.`);
-    }
-    if (usedBytes < maxBytesLimit * 0.95) return shard;
-  }
-
-  throw new Error('Turso database 1 has reached 95% of its configured capacity.');
 }
 
 export async function initTursoSchema(client: Client | null = tursoClient) {
