@@ -3,6 +3,7 @@ import { ClerkProvider } from '@clerk/nextjs';
 import { ThemeProvider } from '@/components/ThemeProvider';
 import { WelcomeConfetti } from '@/components/WelcomeConfetti';
 import { RealtimeProvider } from '@/components/RealtimeProvider';
+import { SourceAccessBarrier } from '@/components/SourceAccessBarrier';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <RealtimeProvider>
               {children}
               <WelcomeConfetti />
+              <SourceAccessBarrier />
             </RealtimeProvider>
           </ThemeProvider>
         </ClerkProvider>

@@ -57,6 +57,8 @@ This Next.js 15 app uses the OpenNext Cloudflare adapter pinned to a compatible 
 
 Feed, notification, trend, profile, and sidebar updates use a Cloudflare Durable Object WebSocket. The browser performs an initial fetch and refreshes affected views when the Worker broadcasts after a successful API write; it does not poll on a timer. The Durable Object binding and initial SQLite migration are declared in `wrangler.jsonc`.
 
+The “PROTECTED BY FLACKO” shortcut overlay is only a visual deterrent. Browser-delivered HTML, CSS, and JavaScript can still be inspected or saved, so never put secrets or private server logic in frontend code.
+
 Connect the repository in Cloudflare Workers Builds and use:
 
 - Build command: `npm run cf:build`
