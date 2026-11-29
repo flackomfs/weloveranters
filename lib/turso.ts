@@ -1,74 +1,36 @@
 import { createClient } from '@libsql/client/http';
 import type { Client } from '@libsql/client';
 
-export type TursoShardId = 1 | 2 | 3;
+export type TursoShardId = 1;
 
 export type TursoShard = {
   id: TursoShardId;
   client: Client;
 };
 
-const shardConfigs: Array<{
-  id: TursoShardId;
-  url: string | undefined;
-  authToken: string | undefined;
-  maxBytes: string | undefined;
-}> = [
-  {
-    id: 1,
-    url: process.env.TURSO_DATABASE_URL,
-    authToken: process.env.TURSO_AUTH_TOKEN,
-    maxBytes: process.env.TURSO_DATABASE_MAX_BYTES
-  },
-  {
-    id: 2,
-    url: process.env.TURSO_DATABASE_2_URL,
-    authToken: process.env.TURSO_DATABASE_2_AUTH_TOKEN,
-    maxBytes: process.env.TURSO_DATABASE_2_MAX_BYTES
-  },
-  {
-    id: 3,
-    url: process.env.TURSO_DATABASE_3_URL,
-    authToken: process.env.TURSO_DATABASE_3_AUTH_TOKEN,
-    maxBytes: process.env.TURSO_DATABASE_3_MAX_BYTES
-  }
-];
+const databaseUrl = process.env.TURSO_DATABASE_URL;
+const authToken = process.env.TURSO_AUTH_TOKEN;
+const maxBytes = process.env.TURSO_DATABASE_MAX_BYTES;
 
-const shardClients = shardConfigs.map(({ url, authToken }) =>
-  url && authToken ? createClient({ url, authToken }) : null
-);
+const tursoClient = databaseUrl && authToken
+  ? createClient({ url: databaseUrl, authToken })
+  : null;
 
-export const tursoClient = shardClients[0];
+export { tursoClient };
 export const isTursoConfigured = Boolean(tursoClient);
 
 const schemaPromises = new WeakMap<Client, Promise<void>>();
 
 export function getConfiguredTursoShards(): TursoShard[] {
-  for (const config of shardConfigs) {
-    if (Boolean(config.url) !== Boolean(config.authToken)) {
-      throw new Error(`Turso database ${config.id} requires both its URL and auth token.`);
-    }
+  if (Boolean(databaseUrl) !== Boolean(authToken)) {
+    throw new Error('Turso database 1 requires both TURSO_DATABASE_URL and TURSO_AUTH_TOKEN.');
   }
 
-  const configured: TursoShard[] = [];
-  let foundMissingDatabase = false;
-  shardConfigs.forEach((config, index) => {
-    const client = shardClients[index];
-    if (!client) {
-      foundMissingDatabase = true;
-      return;
-    }
-    if (foundMissingDatabase) {
-      throw new Error(`Configure Turso databases in order; database ${config.id} cannot skip a shard.`);
-    }
-    configured.push({ id: config.id, client });
-  });
-
-  return configured;
+  return tursoClient ? [{ id: 1, client: tursoClient }] : [];
 }
 
 export function getTursoClient(shardId: TursoShardId): Client | null {
-  return shardClients[shardId - 1];
+  return shardId === 1 ? tursoClient : null;
 }
 
 export async function findUserShards(userIds: readonly string[]): Promise<Map<string, TursoShard>> {
@@ -158,10 +120,13 @@ export async function getShardForNewAccount(): Promise<TursoShard> {
   if (!shards.length) throw new Error('Turso storage is unavailable.');
 
   for (const shard of shards) {
-    const config = shardConfigs[shard.id - 1];
-    const maxBytes = Number(config.maxBytes);
-    if (!Number.isSafeInteger(maxBytes) || maxBytes <= 0) {
-      throw new Error(`Set TURSO_DATABASE${shard.id === 1 ? '' : `_${shard.id}`}_MAX_BYTES to a positive byte limit.`);
+    if (!maxBytes) {
+      return shard;
+    }
+
+    const maxBytesLimit = Number(maxBytes);
+    if (!Number.isSafeInteger(maxBytesLimit) || maxBytesLimit <= 0) {
+      throw new Error('Set TURSO_DATABASE_MAX_BYTES to a positive byte limit.');
     }
 
     const [pageCountResult, pageSizeResult] = await Promise.all([
@@ -178,10 +143,10 @@ export async function getShardForNewAccount(): Promise<TursoShard> {
     if (!Number.isSafeInteger(usedBytes)) {
       throw new Error(`Turso database ${shard.id} usage is outside the supported measurement range.`);
     }
-    if (usedBytes < maxBytes * 0.95) return shard;
+    if (usedBytes < maxBytesLimit * 0.95) return shard;
   }
 
-  throw new Error('All configured Turso databases have reached 95% of their configured capacity.');
+  throw new Error('Turso database 1 has reached 95% of its configured capacity.');
 }
 
 export async function initTursoSchema(client: Client | null = tursoClient) {
@@ -198,7 +163,7 @@ export async function initTursoSchema(client: Client | null = tursoClient) {
           email_key TEXT UNIQUE,
           username_key TEXT UNIQUE,
           display_name_key TEXT UNIQUE,
-          shard_id INTEGER NOT NULL CHECK (shard_id IN (1, 2, 3)),
+          shard_id INTEGER NOT NULL CHECK (shard_id = 1),
           created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
       `);
